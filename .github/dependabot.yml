@@ -11,6 +11,9 @@ updates:
         patterns: ['*']
     ignore:
       - dependency-name: '@types/vscode'
+      # TypeScript 7 hides bin/tsc from require.resolve and finds new type errors: a major version is a separate step
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
