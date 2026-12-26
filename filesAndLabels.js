@@ -770,7 +770,9 @@ function register(context, helpers) {
   }
   // the panel follows the saved files, not every keystroke; a hidden panel is rebuilt when it is shown
   const refreshLabels = (doc) => { if (isTexLike(doc)) labels.schedule(); }; // not named debounce: that name is util.debounce(key, ms, fn) below
-  const debouncedCheck = (doc) => debounce('files.check', 400, () => checkFiles(doc));
+  // 0.25.2: a key per document: with one key for all, a change of any other document (an output channel too) cancelled the pending check
+  const checkKey = (doc) => 'files.check:' + doc.uri.toString();
+  const debouncedCheck = (doc) => { if (isTexLike(doc)) debounce(checkKey(doc), 400, () => checkFiles(doc)); };
 
   context.subscriptions.push(
     labels.view,
@@ -803,7 +805,7 @@ function register(context, helpers) {
     vscode.workspace.onDidOpenTextDocument(checkFiles),
     vscode.workspace.onDidChangeTextDocument((e) => { debouncedCheck(e.document); }),
     vscode.workspace.onDidSaveTextDocument((d) => { checkFiles(d); refreshLabels(d); }),
-    vscode.workspace.onDidCloseTextDocument((d) => diagFiles.delete(d.uri)),
+    vscode.workspace.onDidCloseTextDocument((d) => { cancelTimer(checkKey(d)); diagFiles.delete(d.uri); }), // a closed document is not checked later
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('tssworkflow.fileMacros') || e.affectsConfiguration('tssworkflow.inputRoot') || e.affectsConfiguration('tssworkflow.rootRelativeMacros')) vscode.workspace.textDocuments.forEach(checkFiles);
       if (e.affectsConfiguration('tssworkflow.excludeFolders')) labels.schedule(300); // the labels of a folder that left the project go at once
